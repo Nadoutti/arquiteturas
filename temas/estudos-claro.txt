@@ -1,0 +1,17 @@
+# Tema estudos claro. Copie tudo para o tema.txt da pasta de desenhos.
+# Apague uma linha para voltar ao valor padrão.
+
+fundo           = #fbfaf7
+painel          = #f4f3f0    # blocos e barras
+painel-2        = #e6e5df    # botões
+borda           = #b4b3c4
+texto           = #16161d
+texto-fraco     = #4a4858
+seta            = #4a4858
+destaque        = #b8860b    # bloco atual e modo NORMAL
+texto-destaque  = #ffffff
+selecao         = #2e9a5c    # seleção e modo INSERT
+visual          = #3a64c8    # modo VISUAL
+erro            = #c94040
+fonte           = system-ui
+fonte-mono      = JetBrains Mono

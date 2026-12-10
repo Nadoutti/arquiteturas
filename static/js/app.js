@@ -4,12 +4,14 @@ import { createEditor } from './editor.js';
 import { createHome } from './home.js';
 import { parse, serialize } from './mermaid.js';
 import { Autosave } from './store.js';
+import { applyTheme, parseTheme } from './theme.js';
 
 const root = document.querySelector('#app');
 const app = (window.arquiteturas = { editor: null }); // exposto para os testes e para depurar
 let save = null;    // Autosave do desenho aberto
 let home = null;    // a página inicial, se aberta
 let notice = '';    // aviso a mostrar na página inicial
+let themeText = null;
 let visits = 0;     // para descartar uma troca de tela que ficou velha
 
 const goHome = () => { location.hash = '#/'; };
@@ -23,6 +25,21 @@ const backupOf = (path) => {
     clear() { localStorage.removeItem(key); },
   };
 };
+
+/** Lê o tema.txt; se ele mudou, aplica. Devolve um aviso se houver linhas erradas. */
+async function loadTheme() {
+  try {
+    const { text } = await api.theme();
+    if (text === themeText) return '';
+    themeText = text;
+    const { values, errors } = parseTheme(text);
+    applyTheme(values);
+    app.editor?.redraw(); // a fonte pode ter mudado o tamanho dos blocos
+    return errors.length ? `tema.txt: não entendi a linha ${errors.join(', ')}` : '';
+  } catch {
+    return '';
+  }
+}
 
 async function leave() {
   if (save) { const old = save; save = null; await old.flush(); old.stop(); }
@@ -139,8 +156,14 @@ async function route() {
 }
 
 window.addEventListener('hashchange', route);
+window.addEventListener('focus', async () => {
+  const warning = await loadTheme();
+  if (warning) (app.editor ?? home)?.msg(warning, true);
+});
 window.addEventListener('focus', () => { if (save && !save.pending && !app.editor.busy) reload({ onlyIfChanged: true }); });
 window.addEventListener('pagehide', () => {
   if (save?.pending && save.text !== null) api.write(save.path, save.text, save.hash, { keepalive: true }).catch(() => {});
 });
-route();
+notice = await loadTheme();
+await route();
+if (notice) app.editor?.msg(notice, true);
