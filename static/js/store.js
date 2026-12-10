@@ -1,5 +1,36 @@
 // Salvamento automático, conflito com edições feitas fora do app e backup no navegador.
 
+// ---------- backups no navegador: uma cópia do que ainda não foi salvo ----------
+
+const PREFIX = 'backup:';
+
+export function backupOf(path) {
+  const key = PREFIX + path;
+  return {
+    get() { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } },
+    set(value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* sem espaço: segue sem backup */ } },
+    clear() { localStorage.removeItem(key); },
+  };
+}
+
+/** Backups de um desenho, ou de tudo dentro de uma pasta: [caminho, backup]. */
+function backupsIn(kind, path) {
+  return Object.keys(localStorage).filter((k) => k.startsWith(PREFIX)).map((k) => k.slice(PREFIX.length))
+    .filter((p) => (kind === 'folder' ? p.startsWith(`${path}/`) : p === path)).map((p) => [p, backupOf(p)]);
+}
+
+export function moveBackups(kind, from, to) {
+  for (const [path, backup] of backupsIn(kind, from)) {
+    const value = backup.get();
+    backup.clear();
+    if (value) backupOf(to + path.slice(from.length)).set(value);
+  }
+}
+
+export function clearBackups(kind, path) {
+  for (const [, backup] of backupsIn(kind, path)) backup.clear();
+}
+
 export class Autosave {
   #timer = null;
   #running = null;
@@ -14,6 +45,9 @@ export class Autosave {
   constructor({ path, hash, put, backup, delay = 500, retry = 2000, onState = () => {} }) {
     Object.assign(this, { path, hash, put, backup, delay, retry, onState, text: null });
   }
+
+  /** O que está no disco e não bate com o app, ou null. */
+  get conflict() { return this.#conflict; }
 
   /** Há algo que ainda não está no disco? */
   get pending() { return this.#dirty || !!this.#running; }
@@ -50,6 +84,12 @@ export class Autosave {
         this.#dirty = true;
         if (err.status === 409) {
           const { text: theirs = null, hash = null } = err.body ?? {};
+          if (theirs === text) { // gravou, mas a resposta se perdeu
+            this.hash = hash;
+            this.#dirty = this.text !== text;
+            if (!this.#dirty) { this.backup.clear(); this.onState('saved'); }
+            continue;
+          }
           this.#conflict = { text: theirs, hash };
           return this.onState({ conflict: this.#conflict });
         }

@@ -8,6 +8,7 @@ import { parse, serialize } from './mermaid.js';
 import { emptyDiagram, fold } from './model.js';
 import { hintLabels } from './nav.js';
 import { el, measure } from './render.js';
+import { clearBackups, moveBackups } from './store.js';
 import { h, helpPanel } from './ui.js';
 
 // ---------- sem tela ----------
@@ -283,6 +284,7 @@ export function createHome(root, { onOpen, notice = '' }) {
         const to = join(parent, value);
         if (to === from) return;
         await api.move(kind, from, to);
+        moveBackups(kind, from, to);
         await reload(kind === 'folder' ? { folder: to, path: null } : { folder: split(to)[0], path: to });
       });
     },
@@ -300,6 +302,7 @@ export function createHome(root, { onOpen, notice = '' }) {
           const dest = join(to, name);
           try {
             await api.move(kind, from, dest);
+            moveBackups(kind, from, dest);
             await reload(kind === 'folder' ? { folder: dest, path: null } : { folder: to, path: dest });
           } catch (err) { msg(explain(err), true); }
         },
@@ -315,6 +318,7 @@ export function createHome(root, { onOpen, notice = '' }) {
         try {
           const next = path ? { folder, path: null } : { folder: '', path: null };
           await api.trash(path ? 'drawing' : 'folder', path ?? folder);
+          clearBackups(path ? 'drawing' : 'folder', path ?? folder);
           await reload(next);
         } catch (err) { msg(explain(err), true); }
       };

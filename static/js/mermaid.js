@@ -75,6 +75,9 @@ function scanRefs(s) {
   return refs;
 }
 
+/** O texto parece conter outra seta? Então é uma ligação que o app não tem. */
+const hidesLink = (text) => !text.startsWith('"') && /--|==|-\.|\.-|~~~/.test(text);
+
 function scanArrow(s) {
   s.take(/^\s+/);
   const plain = s.take(/^(<)?(--+>|-\.+->)/);
@@ -83,8 +86,10 @@ function scanArrow(s) {
     return { both: !!plain[1], dashed: plain[2][1] === '.', label: text ? label(text[1]) : '' };
   }
   const solid = s.take(/^(<)?--(?![->])\s*("[^"]*"|.+?)\s*--+>/);
+  if (solid && (hidesLink(solid[2]) || /^(<)?--[xo]\s/.test(solid[0]))) return null;
   if (solid) return { both: !!solid[1], dashed: false, label: label(solid[2]) };
   const dotted = s.take(/^(<)?-\.(?![-.])\s*("[^"]*"|.+?)\s*\.-+>/);
+  if (dotted && hidesLink(dotted[2])) return null;
   if (dotted) return { both: !!dotted[1], dashed: true, label: label(dotted[2]) };
   return null;
 }

@@ -4,7 +4,7 @@ export class ApiError extends Error {
 }
 
 async function call(method, route, query = {}, body, extra = {}) {
-  const init = { method, ...extra };
+  const init = { method, signal: AbortSignal.timeout(15000), ...extra };
   if (body !== undefined) Object.assign(init, { body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } });
   let res, data;
   try {
@@ -24,6 +24,7 @@ export const api = {
   folder: (path) => call('POST', 'folder', {}, { path }),
   move: (kind, from, to) => call('POST', 'move', {}, { kind, from, to }),
   trash: (kind, path) => call('POST', 'trash', {}, { kind, path }),
+  keep: (path, text) => call('POST', 'keep', {}, { path, text }),
   thumb: (hash) => call('GET', 'thumb', { hash }),
   saveThumb: (hash, data) => call('PUT', 'thumb', { hash }, data),
   theme: () => call('GET', 'theme'),

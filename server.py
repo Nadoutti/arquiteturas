@@ -135,6 +135,15 @@ def atomic_write(path, payload):
         raise
 
 
+def encodable(name):
+    """No Linux, um nome de arquivo pode não ser UTF-8; esses não cabem na resposta da API."""
+    try:
+        name.encode("utf-8")
+        return True
+    except UnicodeEncodeError:
+        return False
+
+
 def digest(raw):
     return hashlib.sha256(raw).hexdigest()
 
@@ -145,11 +154,11 @@ def scan():
     DRAWINGS.mkdir(parents=True, exist_ok=True)
     folders, drawings = [], []
     for base, dirs, files in os.walk(DRAWINGS):
-        dirs[:] = sorted(d for d in dirs if not d.startswith(".") and not (Path(base) / d).is_symlink())
+        dirs[:] = sorted(d for d in dirs if not d.startswith(".") and encodable(d) and not (Path(base) / d).is_symlink())
         rel = Path(base).relative_to(DRAWINGS)
         folders += [(rel / d).as_posix() for d in dirs]
         for f in files:
-            if f.startswith(".") or not f.lower().endswith(EXT):
+            if f.startswith(".") or not f.lower().endswith(EXT) or not encodable(f):
                 continue
             path = Path(base) / f
             try:
@@ -216,14 +225,24 @@ def move(kind, a, b):
     return {}
 
 
+def trash_path(name):
+    return DRAWINGS / TRASH / f"{datetime.now():%Y%m%d-%H%M%S-%f}-{name}"
+
+
 def trash(kind, rel):
     with LOCK:
         src = resolve(rel, kind)
         if not (src.is_dir() if kind == "folder" else src.is_file()):
             raise ApiError(404, "not found")
-        bin_ = DRAWINGS / TRASH
-        bin_.mkdir(exist_ok=True)
-        retry(lambda: os.rename(src, bin_ / f"{datetime.now():%Y%m%d-%H%M%S-%f}-{src.name}"))
+        dst = trash_path(src.name)
+        dst.parent.mkdir(exist_ok=True)
+        retry(lambda: os.rename(src, dst))
+    return {}
+
+
+def keep(rel, text):
+    """Guarda na lixeira uma versão que vai ser descartada num conflito."""
+    atomic_write(trash_path(resolve(rel, "drawing").name), text.encode("utf-8"))
     return {}
 
 
@@ -265,7 +284,7 @@ def import_files(text):
         found = []
         for base, dirs, files in os.walk(path):
             dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d != "node_modules")
-            found += [Path(base) / f for f in sorted(files) if is_importable(Path(f))]
+            found += [Path(base) / f for f in sorted(files) if is_importable(Path(f)) and encodable(base + f)]
             if len(found) >= MAX_IMPORT_FILES:
                 break
     out = []
@@ -288,7 +307,8 @@ def complete(text):
         return {"options": []}
     out = []
     for p in entries:
-        if not p.name.casefold().startswith(prefix) or (p.name.startswith(".") and not prefix.startswith(".")):
+        if not p.name.casefold().startswith(prefix) or (p.name.startswith(".") and not prefix.startswith(".")) \
+                or not encodable(p.name):
             continue
         if p.is_dir():
             out.append(base + p.name + "/")
@@ -382,6 +402,8 @@ class Handler(SimpleHTTPRequestHandler):
             return write_drawing(q["path"], body["text"], body["hash"])
         if route == ("POST", "folder"):
             return make_folder(body["path"])
+        if route == ("POST", "keep"):
+            return keep(body["path"], body["text"])
         if route in (("POST", "move"), ("POST", "trash")):
             if body["kind"] not in ("drawing", "folder"):
                 raise ValueError(body["kind"])

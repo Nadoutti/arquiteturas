@@ -3,12 +3,13 @@ import { api } from './api.js';
 import { createEditor } from './editor.js';
 import { createHome } from './home.js';
 import { parse, serialize } from './mermaid.js';
-import { Autosave } from './store.js';
+import { Autosave, backupOf } from './store.js';
 import { applyTheme, parseTheme } from './theme.js';
 
 const root = document.querySelector('#app');
 const app = (window.arquiteturas = { editor: null }); // exposto para os testes e para depurar
 let save = null;    // Autosave do desenho aberto
+let shown = { text: '', readOnly: false }; // o que foi aberto do disco
 let home = null;    // a página inicial, se aberta
 let notice = '';    // aviso a mostrar na página inicial
 let themeText = null;
@@ -16,15 +17,6 @@ let visits = 0;     // para descartar uma troca de tela que ficou velha
 
 const goHome = () => { location.hash = '#/'; };
 const openPath = (path) => { location.hash = `#/d/${encodeURIComponent(path)}`; };
-
-const backupOf = (path) => {
-  const key = `backup:${path}`;
-  return {
-    get() { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } },
-    set(value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* sem espaço: segue sem backup */ } },
-    clear() { localStorage.removeItem(key); },
-  };
-};
 
 /** Lê o tema.txt; se ele mudou, aplica. Devolve um aviso se houver linhas erradas. */
 async function loadTheme() {
@@ -41,12 +33,25 @@ async function loadTheme() {
   }
 }
 
+/** Salva e fecha a tela atual. Durante a espera o editor continua valendo: o que mudar também é salvo. */
 async function leave() {
-  if (save) { const old = save; save = null; await old.flush(); old.stop(); }
+  if (save) {
+    await save.flush();
+    if (save.pending) notice = `"${save.path}" não foi salvo no disco; abra-o de novo para recuperar`;
+    save.stop();
+  }
+  save = null;
   app.editor?.destroy();
   app.editor = null;
   home?.destroy();
   home = null;
+}
+
+/** Volta ao início; se houver um conflito, pergunta antes. */
+async function leaveToHome() {
+  await save?.flush();
+  if (save?.conflict) askConflict(save.conflict);
+  else goHome();
 }
 
 function onState(state) {
@@ -58,17 +63,32 @@ function onState(state) {
   else askConflict(state.conflict);
 }
 
+/** Guarda na lixeira a versão que vai ser descartada e então age; se não der, pergunta de novo. */
+async function discard(text, act, again) {
+  try {
+    if (text !== null) await api.keep(save.path, text);
+  } catch {
+    again();
+    return app.editor.setStatus('o servidor está fora do ar', true);
+  }
+  await act();
+}
+
 function askConflict({ text }) {
+  const again = () => askConflict({ text }), mine = () => (shown.readOnly ? null : serialize(app.editor.diagram));
   app.editor.setStatus('não salvo', true);
   if (text === null) {
     app.editor.ask('o arquivo foi apagado fora do app: k recria, r volta ao início', {
-      k: () => { save.change(serialize(app.editor.diagram)); save.resolve('keep'); },
-      r: async () => { await save.resolve('reload'); goHome(); },
+      k: async () => {
+        if (!shown.readOnly) { save.change(mine()); return save.resolve('keep'); }
+        try { await api.write(save.path, shown.text, null); reload(); } catch { again(); }
+      },
+      r: () => discard(mine(), async () => { await save.resolve('reload'); goHome(); }, again),
     });
   } else {
     app.editor.ask('o arquivo mudou fora do app: r recarrega do disco, k mantém o daqui', {
-      k: () => save.resolve('keep'),
-      r: async () => { await save.resolve('reload'); reload(); },
+      k: () => discard(text, () => save.resolve('keep'), again),
+      r: () => discard(mine(), async () => { await save.resolve('reload'); reload(); }, again),
     });
   }
 }
@@ -77,6 +97,7 @@ function askConflict({ text }) {
 function show(path, text, keep = false) {
   const { diagram, kind, unknown } = parse(text);
   const readOnly = kind !== 'flowchart' || unknown.length > 0;
+  shown = { text, readOnly };
   app.editor.open(diagram, {
     title: path, readOnly, unknown, keep,
     source: readOnly ? text : undefined,
@@ -108,7 +129,10 @@ async function openDrawing(path, visit) {
     disk = await api.read(path);
   } catch (err) {
     if (visit !== visits) return;
-    if (err.status === 0) return setTimeout(() => visit === visits && route(), 1000);
+    if (err.status === 0) {
+      notice = `não consegui abrir "${path}": o servidor está fora do ar`;
+      return goHome();
+    }
     if (err.status !== 404 || !kept) {
       notice = `não consegui abrir "${path}": ${err.status === 415 ? 'o arquivo não é texto UTF-8' : 'o arquivo não existe'}`;
       return goHome();
@@ -120,7 +144,7 @@ async function openDrawing(path, visit) {
   app.editor = createEditor(root, {
     onChange: (d) => save.change(serialize(d)),
     onSave: () => save.flush(),
-    onHome: goHome,
+    onHome: leaveToHome,
   });
   document.title = path;
   save = new Autosave({
@@ -136,15 +160,23 @@ async function openDrawing(path, visit) {
   else if (kept.hash === disk.hash) recover();
   else {
     const gone = disk.text === null;
-    app.editor.ask(`há uma versão não salva deste desenho: k recupera, r ${gone ? 'descarta' : 'fica com a do disco'}`, {
+    const ask = () => app.editor.ask(`há uma versão não salva deste desenho: k recupera, r ${gone ? 'descarta' : 'fica com a do disco'}`, {
       k: recover,
-      r: () => { backup.clear(); if (gone) goHome(); },
+      r: () => discard(kept.text, () => { backup.clear(); if (gone) goHome(); }, ask),
     });
+    ask();
   }
 }
 
-async function route() {
+// uma troca de tela por vez, para uma não desmontar o que a outra acabou de abrir
+let queue = Promise.resolve();
+function route() {
   const visit = ++visits;
+  queue = queue.then(() => (visit === visits ? visitPage(visit) : null)).catch((err) => console.error(err));
+  return queue;
+}
+
+async function visitPage(visit) {
   await leave();
   if (visit !== visits) return;
   let path = null;

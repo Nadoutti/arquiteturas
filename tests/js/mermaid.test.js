@@ -78,7 +78,7 @@ test('setas', () => {
 });
 
 test('cadeia com texto', () => {
-  eq(edges(ok('A --x y --> b --y z --> C--w-->D')), ['A->b:x y', 'b->C:y z', 'C->D:w']);
+  eq(edges(ok('A --lê y --> b --y z --> C--w-->D')), ['A->b:lê y', 'b->C:y z', 'C->D:w']);
 });
 
 test('e comercial e ponto e vírgula', () => {
@@ -138,4 +138,10 @@ test('blocos do .md', () => {
   eq(edges(parse(extractBlocks(md, 'x.md')[0].text).diagram), ['a->b']);
   eq(extractBlocks('flowchart\na', 'X.MMD'), [{ title: '', text: 'flowchart\na', kind: 'flowchart' }]);
   eq(extractBlocks('nada', 'x.md'), []);
+});
+
+test('seta que o app não tem nunca engole um bloco', () => {
+  for (const line of ['a -- sim --- b --> c', 'a --x b --> c', 'a --o b --> c', 'a -. x .- b -.-> c', 'a -- x ==> b --> c']) {
+    eq(flow(line).unknown, [{ line: 2, text: line }]);
+  }
 });

@@ -30,7 +30,8 @@ export function createEditor(root, { onChange = () => {}, onSave = () => {}, onH
   let search = null; // { query, ...flash() }      busca com /
   let insert = null; // { at, done, next }         digitando um nome
   let tab = null;    // { list, index, prefix }   completando na linha rápida
-  let question = null; // { tecla: fn }           esperando uma resposta
+  let question = null; // { text, answers, chosen } esperando uma resposta
+  let waiting = null;  // pergunta que espera a digitação terminar
   let runs = 0, finished = 0;
   const normalKeys = createKeys(NORMAL), visualKeys = createKeys(VISUAL);
 
@@ -52,7 +53,9 @@ export function createEditor(root, { onChange = () => {}, onSave = () => {}, onH
   root.replaceChildren(h('div', { class: 'screen' }, stage, ui.suggestions, ui.line,
     h('footer', { id: 'bar' }, ui.mode, ui.title, ui.msg, ui.status)), ui.help);
 
-  function msg(text = '', bad = false) { ui.msg.textContent = text; ui.msg.className = bad ? 'bad' : ''; }
+  /** Enquanto há uma pergunta, só ela aparece no rodapé. */
+  function msg(text = '', bad = false) { if (!question) write(text, bad); }
+  function write(text, bad) { ui.msg.textContent = text; ui.msg.className = bad ? 'bad' : ''; }
   function setStatus(text, bad = false) { ui.status.textContent = text; ui.status.className = bad ? 'bad' : ''; }
   function setMode(next) {
     mode = next;
@@ -190,6 +193,7 @@ export function createEditor(root, { onChange = () => {}, onSave = () => {}, onH
     setMode('NORMAL');
     done(value);
     if (chain && next && value) newBlock('after');
+    showWaiting();
   }
   function placeInsert() {
     if (!insert) return;
@@ -251,6 +255,7 @@ export function createEditor(root, { onChange = () => {}, onSave = () => {}, onH
     ui.suggestions.hidden = true;
     ui.cmd.blur();
     paint();
+    showWaiting();
   }
   const names = () => [...d.nodes, ...d.groups].map((x) => x.name).filter((n) => !n.includes('\n'));
   function suggest() {
@@ -307,6 +312,27 @@ export function createEditor(root, { onChange = () => {}, onSave = () => {}, onH
       if (!ok) return msg('não consegui copiar', true);
     }
     msg('Mermaid copiado');
+  }
+
+  // ---------- perguntas ----------
+  /** Mostra a pergunta guardada, se ninguém estiver no meio de uma digitação. */
+  function showWaiting() {
+    if (!waiting || insert || mode === 'LINHA' || hint || search) return;
+    question = { ...waiting, chosen: null };
+    waiting = null;
+    write(question.text, true);
+    paint();
+  }
+  /** A letra escolhe e o Enter confirma, para uma tecla solta nunca decidir nada. */
+  function questionKey(key) {
+    const { text, answers, chosen } = question;
+    if (key === 'Enter' && chosen) {
+      question = null;
+      msg();
+      return answers[chosen]();
+    }
+    question.chosen = Object.hasOwn(answers, key) ? key : null;
+    write(question.chosen ? `${key}: Enter confirma, Esc volta` : text, true);
   }
 
   // ---------- ações ----------
@@ -385,8 +411,9 @@ export function createEditor(root, { onChange = () => {}, onSave = () => {}, onH
     if (question || hint || search) {
       if (!plain || /^(Dead|Shift|Control|Alt|AltGraph|Meta|CapsLock|Tab|F\d+)$/.test(e.key)) return;
       e.preventDefault();
-      if (question) return question[e.key]?.();
-      return hint ? hintKey(e.key) : searchKey(e.key);
+      if (question) return questionKey(e.key);
+      if (hint) hintKey(e.key); else searchKey(e.key);
+      return showWaiting();
     }
     const got = (mode === 'VISUAL' ? visualKeys : normalKeys).feed(e);
     if (!got) { if (plain && e.key.length === 1) msg(); return; }
@@ -409,7 +436,7 @@ export function createEditor(root, { onChange = () => {}, onSave = () => {}, onH
       options = opts;
       current = (last && m.entity(d, last)?.id) ?? d.nodes[0]?.id ?? null;
       history = new m.History();
-      insert = hint = search = question = null;
+      insert = hint = search = question = waiting = null;
       ui.insert.hidden = ui.line.hidden = ui.suggestions.hidden = true;
       setMode('NORMAL');
       msg();
@@ -421,21 +448,18 @@ export function createEditor(root, { onChange = () => {}, onSave = () => {}, onH
       }
       return draw();
     },
-    /** Pergunta no rodapé; answers: { tecla: função }. */
+    /** Pergunta no rodapé, quando a digitação em andamento terminar. answers: { tecla: função }. */
     ask(text, answers) {
-      if (insert) endInsert();
-      if (mode === 'LINHA') closeLine();
-      hint = search = null;
-      question = Object.fromEntries(Object.entries(answers).map(([key, fn]) => [key, () => { question = null; msg(); fn(); }]));
-      paint();
-      msg(text, true);
+      question = null;
+      waiting = { text: `${text} (e Enter)`, answers };
+      showWaiting();
     },
     redraw: draw,
     get diagram() { return d; },
     get current() { return current; },
     get mode() { return mode; },
     get settled() { return runs === finished; },
-    get busy() { return !!insert || mode === 'LINHA'; },
+    get busy() { return !!(insert || question || waiting || mode === 'LINHA'); },
     msg, setStatus,
     destroy() {
       document.removeEventListener('keydown', onKey);

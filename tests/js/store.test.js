@@ -93,3 +93,12 @@ test('reload descarta a versão do app', async (t) => {
   await save.resolve('reload'); await wait(5000);
   eq([puts.length, store.value, save.pending], [1, null, false]);
 });
+
+test('resposta perdida não vira conflito consigo mesmo', async (t) => {
+  const { save, states, puts, wait } = setup(t, (n) => {
+    if (n === 1) throw Object.assign(new Error(), { status: 0 });
+    throw Object.assign(new Error(), { status: 409, body: { text: 'a', hash: 'h1' } });
+  });
+  save.change('a'); await wait(500); await wait(2000);
+  eq([states.at(-1), save.hash, puts.length, save.pending], ['saved', 'h1', 2, false]);
+});

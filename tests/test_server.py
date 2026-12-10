@@ -100,6 +100,21 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.tree()["drawings"][0]["path"], "ruim")
         self.assertEqual(self.call("GET", "/api/drawing", path="ruim")[0], 415)
 
+    @unittest.skipIf(os.name == "nt", "só o Linux aceita nomes assim")
+    def test_undecodable_name_is_skipped(self):
+        os.mkdir(os.fsencode(self.dir) + b"/past\xe9")
+        open(os.fsencode(self.dir) + b"/caf\xe9.mmd", "w").close()
+        self.put("bom", "x")
+        t = self.tree()
+        self.assertEqual((t["folders"], [d["path"] for d in t["drawings"]]), ([], ["bom"]))
+
+    def test_keep_copies_to_trash(self):
+        self.assertEqual(self.call("POST", "/api/keep", {"path": "loja/a", "text": "oi"})[0], 200)
+        kept = list((self.dir / ".lixeira").iterdir())
+        self.assertEqual([p.read_text() for p in kept], ["oi"])
+        self.assertTrue(kept[0].name.endswith("-a.mmd"))
+        self.assertEqual(self.call("POST", "/api/keep", {"path": "../a", "text": "oi"})[0], 400)
+
     def move(self, kind, a, b):
         return self.call("POST", "/api/move", {"kind": kind, "from": a, "to": b})[0]
 
