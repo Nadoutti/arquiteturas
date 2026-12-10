@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Arquiteturas
+Comment=Desenhe arquiteturas só com o teclado
+Exec=@DIR@/arquiteturas
+Icon=arquiteturas
+Terminal=false
+Categories=Development;
+StartupWMClass=arquiteturas

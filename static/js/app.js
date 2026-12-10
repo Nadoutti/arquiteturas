@@ -164,6 +164,7 @@ window.addEventListener('focus', () => { if (save && !save.pending && !app.edito
 window.addEventListener('pagehide', () => {
   if (save?.pending && save.text !== null) api.write(save.path, save.text, save.hash, { keepalive: true }).catch(() => {});
 });
+navigator.serviceWorker?.register('/sw.js').catch(() => {});
 notice = await loadTheme();
 await route();
 if (notice) app.editor?.msg(notice, true);

@@ -1,0 +1,14 @@
+{
+  "name": "Arquiteturas",
+  "short_name": "Arquiteturas",
+  "description": "Desenhe arquiteturas de software só com o teclado",
+  "lang": "pt-BR",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#16161d",
+  "theme_color": "#16161d",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
