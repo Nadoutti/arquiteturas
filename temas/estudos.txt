@@ -1,0 +1,17 @@
+# Tema do Arquiteturas. Salve e volte ao app: muda na hora.
+# Apague uma linha para voltar ao valor padrão.
+
+fundo           = #16161d
+painel          = #1f1f29    # blocos e barras
+painel-2        = #282836    # botões
+borda           = #33334a
+texto           = #e8e6e3
+texto-fraco     = #9a98a6
+seta            = #6b6a7a
+destaque        = #f2c14e    # bloco atual e modo NORMAL
+texto-destaque  = #1a1a1a
+selecao         = #5cc98a    # seleção e modo INSERT
+visual          = #7aa2f7    # modo VISUAL
+erro            = #ec6a6a
+fonte           = system-ui
+fonte-mono      = JetBrains Mono

@@ -1,0 +1,11 @@
+{
+  "name": "arquiteturas",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "python3 -m unittest discover tests && node --test tests/js/ tests/e2e/"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.0"
+  }
+}
