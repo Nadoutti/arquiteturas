@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "python3 -m unittest discover tests && node --test tests/js/ tests/e2e/"
+    "test": "python3 -m unittest discover tests && node --test 'tests/js/*.test.js' 'tests/e2e/*.test.mjs'"
   },
   "devDependencies": {
     "playwright-core": "^1.66.0"
