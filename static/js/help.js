@@ -21,4 +21,9 @@ export const HELP = {
       ['yy', 'copia como Mermaid'], ['Espaço ff', 'página inicial'],
     ]],
   ],
+  home: [
+    ['Andar', [['h j k l', 'entre desenhos e pastas'], ['Enter', 'abre o desenho'], ['za', 'abre ou fecha a pasta'], ['/', 'filtra; Esc limpa']]],
+    ['Organizar', [['a', 'novo desenho na pasta'], ['A', 'nova pasta'], ['r', 'renomeia'], ['m', '+ letra: move para outra pasta'],
+      ['d', 'apaga (vai para a lixeira)'], ['I', 'importa diagramas Mermaid']]],
+  ],
 };

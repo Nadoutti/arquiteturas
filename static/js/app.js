@@ -1,16 +1,19 @@
 // Troca de telas pelo endereço: #/ é a página inicial e #/d/<caminho> abre um desenho.
 import { api } from './api.js';
 import { createEditor } from './editor.js';
+import { createHome } from './home.js';
 import { parse, serialize } from './mermaid.js';
 import { Autosave } from './store.js';
 
 const root = document.querySelector('#app');
 const app = (window.arquiteturas = { editor: null }); // exposto para os testes e para depurar
 let save = null;    // Autosave do desenho aberto
+let home = null;    // a página inicial, se aberta
+let notice = '';    // aviso a mostrar na página inicial
 let visits = 0;     // para descartar uma troca de tela que ficou velha
 
 const goHome = () => { location.hash = '#/'; };
-export const drawingUrl = (path) => `#/d/${encodeURIComponent(path)}`;
+const openPath = (path) => { location.hash = `#/d/${encodeURIComponent(path)}`; };
 
 const backupOf = (path) => {
   const key = `backup:${path}`;
@@ -25,6 +28,8 @@ async function leave() {
   if (save) { const old = save; save = null; await old.flush(); old.stop(); }
   app.editor?.destroy();
   app.editor = null;
+  home?.destroy();
+  home = null;
 }
 
 function onState(state) {
@@ -87,7 +92,10 @@ async function openDrawing(path, visit) {
   } catch (err) {
     if (visit !== visits) return;
     if (err.status === 0) return setTimeout(() => visit === visits && route(), 1000);
-    if (err.status !== 404 || !kept) return goHome();
+    if (err.status !== 404 || !kept) {
+      notice = `não consegui abrir "${path}": ${err.status === 415 ? 'o arquivo não é texto UTF-8' : 'o arquivo não existe'}`;
+      return goHome();
+    }
     disk = { text: null, hash: null };
   }
   if (visit !== visits) return;
@@ -126,6 +134,8 @@ async function route() {
   try { path = decodeURIComponent(location.hash).match(/^#\/d\/(.+)$/s)?.[1] ?? null; } catch { /* endereço inválido */ }
   if (path) return openDrawing(path, visit);
   document.title = 'Arquiteturas';
+  home = createHome(root, { onOpen: openPath, notice });
+  notice = '';
 }
 
 window.addEventListener('hashchange', route);
