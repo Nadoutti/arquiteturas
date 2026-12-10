@@ -1,6 +1,7 @@
 // Página inicial: todos os desenhos, uma seção por pasta.
 import { api } from './api.js';
 import { HELP } from './help.js';
+import { openImport } from './import.js';
 import { createKeys } from './keys.js';
 import { layout } from './layout.js';
 import { parse, serialize } from './mermaid.js';
@@ -107,7 +108,7 @@ const remembered = () => { try { return JSON.parse(localStorage.getItem('home'))
 const title = (folder) => (folder ? folder.split('/').join(' / ') : 'Sem pasta');
 const plural = (n) => (n === 0 ? 'vazia' : n === 1 ? '1 desenho' : `${n} desenhos`);
 
-export function createHome(root, { onOpen, onImport = () => {}, notice = '' }) {
+export function createHome(root, { onOpen, notice = '' }) {
   const saved = remembered();
   let tree = { folders: [], drawings: [] }, filter = '', closed = new Set(saved.closed ?? []);
   let sel = saved.sel ?? null, list = [];
@@ -318,7 +319,14 @@ export function createHome(root, { onOpen, onImport = () => {}, notice = '' }) {
         } catch (err) { msg(explain(err), true); }
       };
     },
-    import: () => onImport(sel?.folder ?? ''),
+    import: () => {
+      const { folder } = sel;
+      openImport(root, {
+        folder,
+        existing: tree.drawings.filter((d) => split(d.path)[0] === folder).map((d) => split(d.path)[1]),
+        async onDone(message) { await load(); if (message) msg(message); },
+      });
+    },
     help: () => { ui.help.hidden = false; },
   };
 
@@ -333,7 +341,9 @@ export function createHome(root, { onOpen, onImport = () => {}, notice = '' }) {
 
   // ---------- teclado ----------
   function onKey(e) {
-    if (e.isComposing || root.querySelector('#import')) return;
+    if (e.isComposing) return;
+    const panel = root.querySelector('#import');
+    if (panel) return panel.focus(); // clicaram fora dele
     if (prompt) return ui.cmd.focus();
     if (!ui.help.hidden) {
       if (['Escape', '?', 'q', 'Enter'].includes(e.key)) { e.preventDefault(); ui.help.hidden = true; }

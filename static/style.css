@@ -81,3 +81,18 @@ kbd, code { font-family: var(--mono); font-size: .88em; background: var(--painel
 .thumb .frame { fill: none; stroke: var(--borda); stroke-width: 2; stroke-dasharray: 8 6; }
 .thumb polyline { fill: none; stroke: var(--seta); stroke-width: 2.5; }
 .empty { color: var(--texto-fraco); text-align: center; padding: 30px 0; }
+
+#import { position: fixed; inset: 0; z-index: 4; display: grid; place-items: center; outline: none; background: color-mix(in srgb, var(--fundo) 75%, transparent); }
+#import > div { display: flex; flex-direction: column; gap: 8px; width: min(720px, 92vw); max-height: 86vh; padding: 18px 24px; background: var(--painel); border: 1px solid var(--borda); border-radius: 12px; }
+#import h3, #import p { margin: 0; }
+#import input { font: 15px var(--mono); padding: 8px 12px; color: var(--texto); background: var(--fundo); border: 1px solid var(--borda); border-radius: 8px; outline: none; }
+#import input:focus { border-color: var(--destaque); }
+#import .hint { font-size: 13px; color: var(--texto-fraco); }
+#import-msg { color: var(--erro); }
+#import-msg:empty { display: none; }
+#choices { overflow: auto; min-height: 0; }
+.choice { padding: 4px 10px; border: 1px solid transparent; border-radius: 8px; font: 14px var(--mono); }
+.choice.current { border-color: var(--destaque); }
+.choice.off { color: var(--texto-fraco); }
+.choice small { display: block; color: var(--texto-fraco); }
+.choice pre { margin: 2px 0 0 14px; font: 13px var(--mono); color: var(--erro); white-space: pre-wrap; }
