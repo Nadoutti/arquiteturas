@@ -21,10 +21,54 @@ test('seta repetida não duplica', () => {
   eq(d.edges.map((e) => e.label), ['x']);
 });
 
-test('seta inversa vira ida e volta', () => {
+const arrows = (d) => d.edges.map((e) => `${e.from}${e.both ? '<' : ''}>${e.to}${e.label ? `:${e.label}` : ''}`);
+
+test('seta no sentido contrário é outra seta', () => {
+  const [d, a, b] = make('a', 'b');
+  m.connect(d, a, b); m.connect(d, b, a); m.connect(d, b, a);
+  eq(arrows(d), ['a>b', 'b>a']);
+});
+
+test('ida e volta aproveita as setas que existem', () => {
+  const [d, a, b] = make('a', 'b');
+  m.connect(d, b, a);
+  m.connect(d, a, b, { both: true });
+  eq(arrows(d), ['b<>a']);
+  m.connect(d, a, b); // já está dito
+  eq(arrows(d), ['b<>a']);
+});
+
+test('ida e volta junta duas setas sem texto', () => {
   const [d, a, b] = make('a', 'b');
   m.connect(d, a, b); m.connect(d, b, a);
-  eq(d.edges.map((e) => [e.from, e.to, e.both]), [[a, b, true]]);
+  m.connect(d, a, b, { both: true });
+  eq(arrows(d), ['a<>b']);
+});
+
+test('ida e volta não apaga o texto de outra seta', () => {
+  const [d, a, b] = make('a', 'b');
+  m.connect(d, a, b); m.connect(d, b, a, { label: 'x' });
+  m.connect(d, a, b, { both: true });
+  eq(arrows(d), ['a<>b', 'b>a:x']);
+});
+
+test('alternar ida e volta', () => {
+  const [d, a, b] = make('a', 'b');
+  m.connect(d, a, b, { label: 'pede' });
+  m.toggleTwoWay(d, b, a); eq(arrows(d), ['a<>b:pede']);
+  m.toggleTwoWay(d, a, b); eq(arrows(d), ['a>b:pede']);
+  m.connect(d, b, a, { label: 'responde' });
+  m.toggleTwoWay(d, b, a); eq(arrows(d), ['a<>b:pede / responde']);
+});
+
+test('separar uma seta de ida e volta em duas', () => {
+  const [d, a, b] = make('a', 'b');
+  m.connect(d, a, b, { both: true, dashed: true, label: 'x' });
+  m.connectOneWay(d, b, a);
+  eq(arrows(d), ['a>b:x', 'b>a']);
+  eq(d.edges.map((e) => e.dashed), [true, true]);
+  m.connectOneWay(d, b, a);
+  eq(d.edges.length, 2);
 });
 
 test('com texto não vira ida e volta', () => {

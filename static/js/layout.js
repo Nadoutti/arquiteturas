@@ -9,6 +9,10 @@ const size = (n, measure) => {
   return base;
 };
 
+/** A seta volta por onde outra, mais antiga, já vai? Para o ELK ela vai no mesmo sentido, senão os blocos trocam de lugar. */
+const isReturn = (d, e) => d.edges.slice(0, d.edges.indexOf(e)).find((o) => (o.from === e.from && o.to === e.to)
+  || (o.from === e.to && o.to === e.from))?.from === e.to && e.from !== e.to;
+
 function build(d, measure) {
   const common = { 'elk.direction': d.dir === 'LR' ? 'RIGHT' : 'DOWN' };
   const children = (parent) => [
@@ -43,7 +47,7 @@ function build(d, measure) {
     edges: d.edges.map((e) => {
       const { w, h } = measure(e.label || ' ');
       return {
-        id: e.id, sources: [e.from], targets: [e.to],
+        id: e.id, sources: [isReturn(d, e) ? e.to : e.from], targets: [isReturn(d, e) ? e.from : e.to],
         labels: e.label ? [{ text: e.label, width: w + 12, height: h, layoutOptions: { 'elk.edgeLabels.placement': 'CENTER' } }] : [],
       };
     }),
@@ -62,10 +66,10 @@ export async function layout(d, measure) {
   });
   collect(r.children);
   const edges = (r.edges ?? []).flatMap((e) => (e.sections ?? []).map((s) => {
-    const l = e.labels?.[0];
+    const l = e.labels?.[0], points = [s.startPoint, ...(s.bendPoints ?? []), s.endPoint];
     return {
       id: e.id,
-      points: [s.startPoint, ...(s.bendPoints ?? []), s.endPoint],
+      points: isReturn(d, d.edges.find((x) => x.id === e.id)) ? points.reverse() : points,
       label: l ? { x: l.x + l.width / 2, y: l.y + l.height / 2 } : null,
     };
   }));

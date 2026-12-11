@@ -55,12 +55,16 @@ export function connect(d, from, to, opts = {}) {
   const { both = false, dashed = false, label = '' } = opts;
   const same = d.edges.find((e) => e.from === from && e.to === to && (!label || !e.label || e.label === label));
   if (same) {
-    same.both ||= both;
+    if (both && from !== to) {
+      same.both = true;
+      d.edges = d.edges.filter((e) => e.from !== to || e.to !== from || e.label);
+    }
     same.dashed ||= dashed;
     if (label) same.label = label;
     return same;
   }
-  const reverse = !label && from !== to && d.edges.find((e) => e.from === to && e.to === from && !e.label);
+  // uma seta de ida e volta já liga neste sentido; e uma simples, no contrário, pode virar ida e volta
+  const reverse = !label && from !== to && d.edges.find((e) => e.from === to && e.to === from && (e.both || (both && !e.label)));
   if (reverse) {
     reverse.both = true;
     return reverse;
@@ -70,6 +74,24 @@ export function connect(d, from, to, opts = {}) {
 
 export const edgesBetween = (d, a, b) =>
   d.edges.filter((e) => (e.from === a && e.to === b) || (e.from === b && e.to === a));
+
+/** Alterna entre uma seta simples e uma de ida e volta. Duas setas opostas viram uma só. */
+export function toggleTwoWay(d, a, b) {
+  const [edge] = edgesBetween(d, a, b);
+  const opposite = !edge.both && d.edges.find((e) => e !== edge && e.from === edge.to && e.to === edge.from);
+  edge.both = !edge.both;
+  if (!opposite) return;
+  edge.label = [edge.label, opposite.label].filter(Boolean).join(' / ');
+  d.edges = d.edges.filter((e) => e !== opposite);
+}
+
+/** Como connect, mas se já houver uma seta de ida e volta, a separa em duas. */
+export function connectOneWay(d, from, to) {
+  const twoWay = from !== to && edgesBetween(d, from, to).find((e) => e.both);
+  if (!twoWay) return connect(d, from, to);
+  twoWay.both = false;
+  return addEdge(d, twoWay.to, twoWay.from, { dashed: twoWay.dashed });
+}
 
 export function disconnect(d, a, b) {
   const gone = edgesBetween(d, a, b);

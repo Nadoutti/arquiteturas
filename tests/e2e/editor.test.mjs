@@ -114,6 +114,27 @@ test('e escreve na seta, t deixa tracejada', async () => {
   eq((await keys('t')).edges[0], 'site>api:lê');
 });
 
+test('uma seta para os dois lados, ou duas setas', async () => {
+  await app.open('base');
+  await keys('l');
+  eq((await pick('c', 'site')).edges.filter((e) => /site/.test(e)), ['site>api', 'api>site']); // c: duas setas
+  eq((await pick('b', 'site')).edges.filter((e) => /site/.test(e)), ['site<>api']);             // b: uma só
+  eq((await pick('b', 'site')).edges.filter((e) => /site/.test(e)), ['site>api']);
+  await pick('b', 'site');
+  eq((await pick('c', 'site')).edges.filter((e) => /site/.test(e)), ['site>api', 'api>site']); // c separa
+  eq((await keys('u')).edges.filter((e) => /site/.test(e)), ['site<>api']);
+});
+
+test('com duas setas, e escreve na que sai do bloco atual', async () => {
+  await app.open('base');
+  await keys('l'); await pick('c', 'site');
+  await pick('e', 'site'); await keys('volta', 'Enter');
+  await keys('h', 'e', 'ida', 'Enter');
+  eq((await app.state()).edges.filter((e) => /site/.test(e)), ['site>api:ida', 'api>site:volta']);
+  const drawn = await app.page.evaluate(() => [...document.querySelectorAll('.edge')].map((e) => e.getAttribute('d')));
+  eq([drawn.length, new Set(drawn).size], [5, 5]);
+});
+
 test('s troca a forma', async () => {
   await app.open('base');
   const shapes = [];

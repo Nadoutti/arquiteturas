@@ -33,6 +33,15 @@ test('bloco cresce com o nome', async () => {
   assert.ok(pos.a.h > pos.c.h && pos.b.w > pos.c.w);
 });
 
+test('a segunda seta, de volta, não muda os blocos de lugar', async () => {
+  const before = await run('flowchart LR\nsite --> api\napi --> estoque\napi --> pagamentos');
+  const { pos, edges } = await run('flowchart LR\nsite --> api\napi --> estoque\napi --> pagamentos\napi -->|volta| site');
+  const order = (p) => Object.keys(p).sort((a, b) => p[a].x - p[b].x || p[a].y - p[b].y);
+  assert.deepEqual(order(pos), order(before.pos));
+  const back = edges.find((e) => e.id === 'e4').points; // sai da api e chega no site
+  assert.ok(Math.abs(back[0].x - pos.api.x) < 2 && Math.abs(back.at(-1).x - (pos.site.x + pos.site.w)) < 2);
+});
+
 test('vazio', async () => {
   assert.deepEqual((await run('')).pos, {});
 });

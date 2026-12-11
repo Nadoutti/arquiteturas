@@ -15,12 +15,12 @@ const MOTIONS = {
 };
 const NORMAL = {
   ...MOTIONS, ':': 'line', o: 'newAfter', O: 'newBefore', a: 'newLoose', i: 'rename', c: 'connect', x: 'disconnect',
-  e: 'edgeLabel', t: 'dash', s: 'shape', dd: 'remove', u: 'undo', 'Ctrl+r': 'redo', V: 'visual', gs: 'group', gu: 'ungroup',
+  e: 'edgeLabel', t: 'dash', b: 'twoWay', s: 'shape', dd: 'remove', u: 'undo', 'Ctrl+r': 'redo', V: 'visual', gs: 'group', gu: 'ungroup',
   '-': 'outer', Enter: 'inner', gr: 'rotate', yy: 'copy', ' ff': 'home',
 };
 const VISUAL = { ...MOTIONS, V: 'escape', ' ': 'toggle', gs: 'group', d: 'removeSelected' };
 const READ_ONLY = new Set(['line', 'newAfter', 'newBefore', 'newLoose', 'rename', 'connect', 'disconnect', 'edgeLabel',
-  'dash', 'shape', 'remove', 'undo', 'redo', 'visual', 'group', 'ungroup', 'rotate']);
+  'dash', 'twoWay', 'shape', 'remove', 'undo', 'redo', 'visual', 'group', 'ungroup', 'rotate']);
 
 export function createEditor(root, { onChange = () => {}, onSave = () => {}, onHome = () => {} } = {}) {
   let d = m.emptyDiagram(), current = null, mode = 'NORMAL', zoom = 1, options = {};
@@ -348,14 +348,15 @@ export function createEditor(root, { onChange = () => {}, onSave = () => {}, onH
     newAfter: () => newBlock('after'), newBefore: () => newBlock('before'), newLoose: () => newBlock('loose'),
     rename,
     connect: () => current && ask(others().filter((id) => !m.ancestors(d, id).includes(current) && !m.ancestors(d, current).includes(id)),
-      (id) => commit(() => { m.connect(d, current, id); })),
+      (id) => commit(() => { m.connectOneWay(d, current, id); })),
     disconnect: () => ask(m.neighbors(d, current), (id) => commit(() => m.disconnect(d, current, id)), true),
     dash: () => ask(m.neighbors(d, current), (id) => commit(() => {
       const edges = m.edgesBetween(d, current, id), dashed = !edges[0].dashed;
       edges.forEach((e) => { e.dashed = dashed; });
     }), true),
+    twoWay: () => ask(m.neighbors(d, current), (id) => commit(() => m.toggleTwoWay(d, current, id)), true),
     edgeLabel: () => ask(m.neighbors(d, current), (id) => {
-      const edge = m.edgesBetween(d, current, id)[0];
+      const edges = m.edgesBetween(d, current, id), edge = edges.find((e) => e.from === current) ?? edges[0];
       startInsert({ at: id, value: edge.label, placeholder: 'texto da seta', done(text) { commit(() => { edge.label = text; }); } });
     }, true),
     shape: () => {

@@ -66,6 +66,7 @@ Tudo é salvo sozinho. Para voltar ao início, aperte `Espaço` `f` `f`. Em qual
 | `c` `x` + letras | conecta, desconecta |
 | `e` + letras | texto da seta |
 | `t` + letras | seta tracejada ou contínua |
+| `b` + letras | uma seta só, para um ou para os dois lados (para ter duas setas, use `c` em cada ponta) |
 | `s` | muda a forma: caixa, banco, arredondado, losango |
 | `dd` | apaga |
 | `u` `Ctrl+r` | desfaz, refaz |

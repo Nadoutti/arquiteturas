@@ -12,7 +12,8 @@ export const HELP = {
     ]],
     ['Editar', [
       ['o O a', 'novo bloco depois, antes, solto'], ['i', 'renomeia'],
-      ['c x', '+ letras: conecta, desconecta'], ['e t', '+ letras: texto da seta, tracejada'],
+      ['c x', '+ letras: conecta, desconecta'], ['e', '+ letras: texto da seta'],
+      ['t', '+ letras: seta tracejada ou contínua'], ['b', '+ letras: seta para um ou dois lados'],
       ['s', 'muda a forma'], ['dd', 'apaga'], ['u Ctrl+r', 'desfaz, refaz'], ['Tab', 'ao digitar o nome: cria o próximo'],
     ]],
     ['Grupos', [['V', 'seleciona; Espaço tira, d apaga'], ['gs gu', 'agrupa, desfaz o grupo']]],
